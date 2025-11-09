@@ -1,103 +1,154 @@
-import Image from "next/image";
+"use client";
+import { ModeToggle } from "@/components/toggle";
+import { useEffect, useRef, useState } from "react";
 
-export default function Home() {
+const produtos = [
+  { codigo: "7892345600266", nome: "Suporte para Computador", preco: 6000 },
+  { codigo: "811138036690", nome: "Fit bit Versa 2", preco: 250000 },
+  { codigo: "4005900121707", nome: "desodorizante", preco: 4000 },
+  { codigo: "5600157262914", nome: "Água Atlantis", preco: 300 },
+];
+
+export default function LeitorCodigoGlobal() {
+  const [codigo, setCodigo] = useState("");
+  const [carrinho, setCarrinho] = useState<{ nome: string; preco: number }[]>([]);
+  const bufferRef = useRef("");
+  const timeoutIdRef = useRef<NodeJS.Timeout | null>(null);
+
+  const adicionarAoCarrinho = (produto: { nome: string; preco: number }) => {
+    setCarrinho((prev) => [...prev, produto]);
+  };
+
+  const enviarParaImpressora = () => {
+    if (carrinho.length === 0) return;
+
+    const total = carrinho.reduce((acc, item) => acc + item.preco, 0);
+    const data = new Date().toLocaleString("pt-AO");
+
+    const linhasProdutos = carrinho
+      .map((item, i) => `<p>${i + 1}. ${item.nome} - ${item.preco.toFixed(2)} Kz</p>`)
+      .join("");
+
+    const faturaHtml = `
+    <html>
+      <head>
+        <title>Fatura</title>
+        <style>
+          @media print {
+            @page {
+              size: auto;
+              margin: 0;
+            }
+            body {
+              margin: 0;
+              padding: 10px;
+              font-family: monospace;
+              font-size: 13px;
+            }
+          }
+          body {
+            padding: 10px;
+            font-family: monospace;
+            font-size: 13px;
+          }
+          h1 {
+            text-align: center;
+            margin: 0 0 10px 0;
+          }
+          .linha {
+            border-top: 1px dashed #000;
+            margin: 8px 0;
+          }
+        </style>
+      </head>
+      <body onload="window.print(); setTimeout(() => window.close(), 500)">
+        <h1>*** FATURA ***</h1>
+        <div class="linha"></div>
+        ${linhasProdutos}
+        <div class="linha"></div>
+        <p><strong>Total:</strong> ${total.toFixed(2)} Kz</p>
+        <p><strong>Data:</strong> ${data}</p>
+        <p style="text-align:center;">Obrigado pela preferência!</p>
+      </body>
+    </html>
+  `;
+
+    const win = window.open("", "_blank", "width=300,height=600");
+    if (win) {
+      win.document.write(faturaHtml);
+      win.document.close();
+      setCarrinho([]); // esvaziar carrinho após imprimir
+    } else {
+      alert("Popup bloqueado! Permita popups para este site.");
+    }
+  };
+
+  useEffect(() => {
+    const handleKeyPress = (e: KeyboardEvent) => {
+      if (e.key === "Enter") {
+        const codigoLido = bufferRef.current.trim();
+        setCodigo(codigoLido);
+        bufferRef.current = "";
+
+        const encontrado = produtos.find((p) => p.codigo === codigoLido);
+        if (encontrado) {
+          adicionarAoCarrinho(encontrado);
+        } else {
+          alert("Produto não encontrado!");
+        }
+        return;
+      }
+
+      bufferRef.current += e.key;
+
+      if (timeoutIdRef.current) clearTimeout(timeoutIdRef.current);
+
+      timeoutIdRef.current = setTimeout(() => {
+        bufferRef.current = "";
+      }, 500);
+    };
+
+    window.addEventListener("keypress", handleKeyPress);
+    return () => window.removeEventListener("keypress", handleKeyPress);
+  }, []);
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div className="max-w-md mx-auto mt-10 p-6 bg-white dark:bg-zinc-900 rounded-2xl shadow-lg space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-semibold text-zinc-800 dark:text-zinc-100">Leitor de Código de Barras</h2>
+        <ModeToggle />
+      </div>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      <div>
+        <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Código:</label>
+        <input
+          value={codigo}
+          readOnly
+          className="w-full px-4 py-2 text-lg bg-zinc-100 dark:bg-zinc-800 dark:text-white rounded-lg border border-zinc-300 dark:border-zinc-700 focus:outline-none"
+        />
+      </div>
+
+      {carrinho.length > 0 && (
+        <div className="bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 p-4 rounded-lg shadow space-y-2">
+          <h3 className="font-bold">Carrinho:</h3>
+          <ul className="list-disc pl-5">
+            {carrinho.map((item, i) => (
+              <li key={i}>
+                {item.nome} - {item.preco.toFixed(2)} Kz
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2">
+            <strong>Total:</strong> {carrinho.reduce((acc, item) => acc + item.preco, 0).toFixed(2)} Kz
+          </p>
+          <button
+            onClick={enviarParaImpressora}
+            className="mt-3 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+            Imprimir Fatura
+          </button>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      )}
     </div>
   );
 }
